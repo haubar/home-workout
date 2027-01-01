@@ -84,6 +84,8 @@ header p{font-size:13px;color:#c9cfda;margin:0}
 .steps div{font-size:13px;background:#f5f6f8;border-radius:10px;padding:7px 10px}
 .steps b{display:inline-block;min-width:34px;color:var(--accent);font-size:12px}
 .tip{font-size:12px;color:var(--muted)}
+.demo{display:inline-block;margin-top:9px;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}
+.demo:hover{text-decoration:underline}
 .sets{display:flex;gap:8px;margin-top:11px}
 .set{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 4px;font-size:14px;font-weight:750;color:var(--ink)}
 .set.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -363,6 +365,7 @@ function buildList(){
    <div class="dose">${x.sets} 組 × ${x.reps}</div>
    <div class="steps"><div><b>起始</b>${x.a}</div><div><b>動作</b>${x.b}</div></div>
    <div class="tip">${x.tip}</div>
+   <a class="demo" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(x.n.replace(/ 鳥狗式/,'')+' 正確姿勢 教學')}">▶ 看真人示範影片</a>
    <div class="sets">${Array.from({length:x.sets},(_,k)=>`<button class="set" data-i="${i}" data-k="${k}" onclick="setTap(${i},${k})">第 ${k+1} 組</button>`).join('')}</div>
   </div>
  </article>`).join('');
