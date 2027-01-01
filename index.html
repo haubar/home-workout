@@ -56,13 +56,23 @@ header p{font-size:13px;color:#c9cfda;margin:0}
 .art{background:#f3f4f6;border-bottom:1px solid var(--line);padding:6px 0 0}
 .art svg{display:block;width:100%;max-width:400px;margin:auto;height:auto}
 .art .legend{display:flex;justify-content:center;gap:14px;font-size:11px;color:var(--muted);padding:0 0 7px;min-height:22px}
-.art .legend i,.art .legend s{display:inline-block;width:14px;height:0;vertical-align:middle;margin-right:4px;text-decoration:none}
+.art .legend i{display:inline-block;width:14px;height:0;vertical-align:middle;margin-right:4px;text-decoration:none}
 .art .legend i{border-top:3px solid var(--amber)}
-.art .legend s{border-top:3px solid #1f2937}
-.body-line{stroke:#1f2937;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.body-line.far{opacity:.5}
-.neck{stroke-width:2.2}
-.head{fill:#f3f4f6;stroke:#1f2937;stroke-width:3.4}
+
+.p{stroke-linecap:round;stroke-linejoin:round;fill:none}
+.p.torso{stroke:#475569;stroke-width:13}
+.p.thigh{stroke:#1f2937;stroke-width:10}
+.p.shin{stroke:#e6b894;stroke-width:6.4}
+.p.foot{stroke:#94a3b8;stroke-width:5}
+.p.uarm{stroke:#475569;stroke-width:6.2}
+.p.farm{stroke:#e6b894;stroke-width:5}
+.p.neck{stroke:#e6b894;stroke-width:4.5}
+.p.far{filter:brightness(.78)}
+.p.hl{stroke:var(--accent);opacity:.62}
+.dot.skin{fill:#e6b894}.dot.shoe{fill:#94a3b8}.dot.far{filter:brightness(.78)}
+.hair{fill:#3b2a20}.face{fill:#e6b894}
+.gear{stroke:var(--amber);stroke-width:2.6;stroke-linecap:round;fill:none}
+.legend u{display:inline-block;width:14px;height:8px;border-radius:3px;background:var(--accent);opacity:.62;vertical-align:middle;margin-right:4px}
 .gear{stroke:var(--amber);stroke-width:2.6;stroke-linecap:round;fill:none}
 .gnd{stroke:#cbd2db;stroke-width:2.4;stroke-linecap:round}
 .ex-body{padding:12px 13px 13px}
@@ -135,7 +145,7 @@ footer{text-align:center;font-size:11px;color:#8b93a1;padding:12px}
   <div class="content">
     <div class="list-head">
       <div class="section-title" id="listTitle">A 日課表</div>
-      <div class="seg" role="group" aria-label="示意圖樣式"><button id="artAnim" onclick="setArt('anim')">動畫示範</button><button id="artOrig" onclick="setArt('orig')">原版插圖</button></div>
+      <div class="seg" role="group" aria-label="示意圖樣式"><button id="artAnim" onclick="setArt('anim')">人物示範</button><button id="artOrig" onclick="setArt('orig')">原版插圖</button></div>
     </div>
     <div id="exercises"></div>
     <div class="actions">
@@ -248,33 +258,54 @@ const POSES={
   s:{hd:[99,56],sh:[88,66],hp:[58,66],kn:[58,88],ft:[38,90],el:[88,79],ha:[88,92],el2:[88,79],ha2:[88,92],kn2:[58,88],ft2:[38,90]},
   e:{hd:[99,56],sh:[88,66],hp:[58,66],kn:[58,88],ft:[38,90],el:[88,79],ha:[88,92],el2:[102,66],ha2:[116,66],kn2:[36,66],ft2:[16,66]}}
 };
-const SEG=[['sh','hp'],['hp','kn'],['kn','ft'],['ft','tp'],['sh','el'],['el','ha'],['hp','kn2'],['kn2','ft2'],['sh','el2'],['el2','ha2']];
-const FAR=new Set(['kn2','ft2','el2','ha2']);
+const SEGS=[ // [起點,終點,樣式,圖層]
+ ['hp','kn2','thigh',0],['kn2','ft2','shin',0],['sh','el2','uarm',1],['el2','ha2','farm',1],
+ ['hp','kn','thigh',2],['kn','ft','shin',2],['ft','tp','foot',2],['sh','hp','torso',3],['sh','el','uarm',4],['el','ha','farm',4]];
+const PTS=[['ft2','shoe',.5,1],['ha2','skin',1.5,1],['ft','shoe',2.5,0],['ha','skin',4.5,0]]; // [關節,顏色,圖層,是否後方肢體]
+const HL={ // 訓練肌群高亮：[起點,終點,t0,t1,寬]
+ spring:[['sh','hp',.05,.42,13]],squat:[['hp','kn',0,1,10.5],['sh','hp',.7,1,13]],push:[['sh','hp',0,.32,13.5],['sh','el',0,1,6.5]],
+ bridge:[['hp','kn',0,.6,11],['sh','hp',.65,1,13.5]],calf:[['kn','ft',.1,.92,8]],row:[['sh','hp',.12,.85,13.5]],bent:[['sh','hp',.12,.85,13.5]],
+ raise:[['sh','el',0,1,7],['sh','el2',0,1,7]],curl:[['sh','el',.35,1,7]],bird:[['sh','hp',0,1,13],['hp','kn',0,.5,10.5]]};
 const STATIC=location.hash==='#s'?1:location.hash==='#e'?2:0;   // #s / #e：固定顯示起始/動作姿勢（除錯、截圖用）
 function anim(attr,a,b){
  if(STATIC||String(a)===String(b))return'';
  return`<animate attributeName="${attr}" values="${a};${a};${b};${b};${a}" keyTimes="0;.12;.5;.62;1" calcMode="spline" keySplines="0 0 1 1;.45 0 .2 1;0 0 1 1;.45 0 .2 1" dur="3.2s" repeatCount="indefinite"/>`;
 }
 const val=(a,b)=>STATIC===2?b:a;
+const r1=n=>Math.round(n*10)/10;
+function line(cls,a,b,ae,be){  // a,b 起始座標；ae,be 動作座標
+ return`<line class="${cls}" x1="${val(a[0],ae[0])}" y1="${val(a[1],ae[1])}" x2="${val(b[0],be[0])}" y2="${val(b[1],be[1])}">${anim('x1',a[0],ae[0])}${anim('y1',a[1],ae[1])}${anim('x2',b[0],be[0])}${anim('y2',b[1],be[1])}</line>`;
+}
+function dot(cls,r,a,ae){
+ return`<circle class="${cls}" r="${r}" cx="${val(a[0],ae[0])}" cy="${val(a[1],ae[1])}">${anim('cx',a[0],ae[0])}${anim('cy',a[1],ae[1])}</circle>`;
+}
 function figure(kind){
- const P=POSES[kind];let out='';
- for(const[p,q]of SEG){
-  if(!P.s[p]||!P.s[q])continue;
-  const far=!P.front&&(FAR.has(p)||FAR.has(q));
-  const A=P.s[p],B=P.s[q],C=P.e[p],D=P.e[q];
-  out+=`<line class="body-line${far?' far':''}" x1="${val(A[0],C[0])}" y1="${val(A[1],C[1])}" x2="${val(B[0],D[0])}" y2="${val(B[1],D[1])}">${anim('x1',A[0],C[0])}${anim('y1',A[1],C[1])}${anim('x2',B[0],D[0])}${anim('y2',B[1],D[1])}</line>`;
+ const P=POSES[kind],S=P.s,E=P.e,items=[];
+ for(const[p,q,c,l]of SEGS){
+  if(!S[p]||!S[q])continue;
+  const far=!P.front&&(p.endsWith('2')||q.endsWith('2'));
+  items.push([l,line('p '+c+(far?' far':''),S[p],S[q],E[p],E[q])]);
  }
- const H=P.s.hd,He=P.e.hd,S=P.s.sh,Se=P.e.sh;
- out+=`<line class="body-line neck" x1="${val(S[0],Se[0])}" y1="${val(S[1],Se[1])}" x2="${val(H[0],He[0])}" y2="${val(H[1],He[1])}">${anim('x1',S[0],Se[0])}${anim('y1',S[1],Se[1])}${anim('x2',H[0],He[0])}${anim('y2',H[1],He[1])}</line>`;
- out+=`<circle class="head" r="6.5" cx="${val(H[0],He[0])}" cy="${val(H[1],He[1])}">${anim('cx',H[0],He[0])}${anim('cy',H[1],He[1])}</circle>`;
+ items.push([3.5,line('p neck',S.sh,S.hd,E.sh,E.hd)]);
+ for(const[j,c,l,fr]of PTS){
+  if(!S[j]||(j.startsWith('ft')&&S['tp']))continue;
+  items.push([l,dot('dot '+c+(fr&&!P.front?' far':''),c==='skin'?2.8:3.6,S[j],E[j])]);
+ }
+ for(const[p,q,t0,t1,w]of HL[kind]||[]){
+  const m=(o,t)=>[o[p][0]+(o[q][0]-o[p][0])*t,o[p][1]+(o[q][1]-o[p][1])*t];
+  items.push([4.6,line('p hl',m(S,t0),m(S,t1),m(E,t0),m(E,t1)).replace('<line','<line style="stroke-width:'+w+'"')]);
+ }
+ const[fx,fy]=P.front?[0,1.8]:[1.6,1.1],h=S.hd,he=E.hd;
+ items.push([5,dot('hair',7.2,h,he)+dot('face',6.6,[h[0]+fx,h[1]+fy],[he[0]+fx,he[1]+fy])]);
+ items.sort((a,b)=>a[0]-b[0]);
+ let out=items.map(x=>x[1]).join('');
  for(const g of P.gear||[]){
   if(g[0]==='P')out+=`<path class="gear" d="${val(g[1],g[2])}">${anim('d',g[1],g[2])}</path>`;
   else{const a=g[1],b=g[2];out+=`<line class="gear" x1="${val(a[0],b[0])}" y1="${val(a[1],b[1])}" x2="${val(a[2],b[2])}" y2="${val(a[3],b[3])}">${anim('x1',a[0],b[0])}${anim('y1',a[1],b[1])}${anim('x2',a[2],b[2])}${anim('y2',a[3],b[3])}</line>`}
  }
- const legend=(P.gear?'<span><i></i>器材／彈力帶</span>':'')+'<span><s></s>身體（自動循環示範）</span>';
+ const legend=(P.gear?'<span><i></i>器材／彈力帶</span>':'')+'<span><u></u>訓練到的肌群</span>';
  return`<svg viewBox="0 -8 160 114" role="img" aria-label="動作示意圖" xmlns="http://www.w3.org/2000/svg">${P.fixed}${out}</svg><div class="legend">${legend}</div>`;
 }
-
 
 /* ───────── 原版插圖（ChatGPT 最初打卡表附的簡易插圖）───────── */
 const ORIG={
